@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thanh toán - Tobiclo</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f8fafc;
+      color: #111827;
+    }
+
+    header {
+      background: #111827;
+      color: white;
+      padding: 18px 30px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .logo {
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    .container {
+      width: 92%;
+      max-width: 1100px;
+      margin: 40px auto;
+      display: grid;
+      grid-template-columns: 1fr 400px;
+      gap: 30px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 20px;
+      padding: 28px;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.06);
+    }
+
+    h2 {
+      margin-top: 0;
+      margin-bottom: 20px;
+    }
+
+    input, textarea, select {
+      width: 100%;
+      padding: 13px 14px;
+      margin-bottom: 14px;
+      border-radius: 12px;
+      border: 1px solid #d1d5db;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .summary-item {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      font-size: 15px;
+    }
+
+    .summary-total {
+      font-size: 24px;
+      font-weight: bold;
+      color: #dc2626;
+      margin-top: 20px;
+    }
+
+    .checkout-btn {
+      width: 100%;
+      background: #111827;
+      color: white;
+      border: none;
+      padding: 16px;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">TOBICLO CHECKOUT</div>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <h2>Thông tin nhận hàng</h2>
+
+      <input type="text" id="fullName" placeholder="Họ và tên" />
+      <input type="text" id="phone" placeholder="Số điện thoại" />
+      <textarea id="address" placeholder="Địa chỉ nhận hàng"></textarea>
+      <select id="paymentMethod">
+        <option value="COD">Thanh toán khi nhận hàng (COD)</option>
+        <option value="Banking">Chuyển khoản</option>
+      </select>
+
+      <button class="checkout-btn" onclick="placeOrder()">Xác nhận đặt hàng</button>
+    </div>
+
+    <div class="card">
+      <h2>Đơn hàng của bạn</h2>
+      <div id="orderSummary"></div>
+      <div class="summary-total" id="totalAmount">0 VNĐ</div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "/api";
+    const currentUser = JSON.parse(localStorage.getItem("currentUser"));
+    const cart = JSON.parse(localStorage.getItem("cart")) || [];
+
+    if (!currentUser) {
+      alert("Vui lòng đăng nhập để thanh toán");
+      window.location.href = "login.html";
+    }
+
+    function renderSummary() {
+        const summary = document.getElementById("orderSummary");
+      const totalAmountEl = document.getElementById("totalAmount");
+
+      if (!cart.length) {
+        summary.innerHTML = "<p>Giỏ hàng đang trống.</p>";
+        return;
+      }
+
+      let total = 0;
+      summary.innerHTML = "";
+
+      cart.forEach(item => {
+        total += item.Price * item.quantity;
+
+        summary.innerHTML += `
+          <div class="summary-item">
+            <span>${item.Name} x${item.quantity}</span>
+            <span>${Number(item.Price * item.quantity).toLocaleString("vi-VN")} VNĐ</span>
+          </div>
+        `;
+      });
+
+      totalAmountEl.innerText = Number(total).toLocaleString("vi-VN") + " VNĐ";
+    }
+
+    async function placeOrder() {
+      const fullName = document.getElementById("fullName").value.trim();
+      const phone = document.getElementById("phone").value.trim();
+      const address = document.getElementById("address").value.trim();
+      const paymentMethod = document.getElementById("paymentMethod").value;
+
+      if (!fullName || !phone || !address) {
+        alert("Vui lòng nhập đầy đủ thông tin nhận hàng");
+        return;
+      }
+
+      const items = cart.map(item => ({
+        productId: item.Id,
+        quantity: item.quantity,
+        price: item.Price
+      }));
+
+      const response = await fetch(`${API_URL}/orders`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          userId: currentUser.id,
+          items,
+          fullName,
+          phone,
+          address,
+          paymentMethod
+        })
+      });
+
+      const result = await response.json();
+
+      if (response.ok) {
+        alert("Đặt hàng thành công!");
+        localStorage.removeItem("cart");
+        window.location.href = "orders.html";
+      } else {
+        alert(result.message);
+      }
+    }
+
+    renderSummary();
+  </script>
+</body>
+</html>
